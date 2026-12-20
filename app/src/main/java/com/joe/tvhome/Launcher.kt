@@ -79,7 +79,11 @@ object Launcher {
                 ?: Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(KnownApps.AMAZON_LAUNCHER)
             start(ctx, i)
         }
-        Builtin.FIRE_SETTINGS -> start(ctx, Intent(Settings.ACTION_SETTINGS))
+        Builtin.FIRE_SETTINGS -> {
+            val direct = listOf("com.amazon.tv.settings.v2", "com.amazon.tv.settings")
+                .firstNotNullOfOrNull { Apps.launchIntent(ctx, it) }
+            (direct != null && start(ctx, direct, quiet = true)) || start(ctx, Intent(Settings.ACTION_SETTINGS))
+        }
         else -> showPage(ctx, id)
     }
 

@@ -32,12 +32,14 @@ class HomeButtonService : AccessibilityService() {
         if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
         val pkg = event.packageName?.toString() ?: return
         if (pkg == "com.android.systemui" || pkg == "android") return
+        val cls = event.className?.toString() ?: ""
+        Store.logWindow(pkg, cls)
         foregroundPkg = pkg
 
         if (pkg == KnownApps.AMAZON_LAUNCHER) {
-            val cls = event.className?.toString() ?: ""
-            // Amazon's launcher also hosts some of its own settings pages; only redirect its home.
-            if (cls.contains("settings", ignoreCase = true)) return
+            // Amazon's launcher app also shows its quick menu (hold Home), settings pages and
+            // other overlays. Only its real home screen activity is sent to TV App.
+            if (!isAmazonHome(cls)) return
             if (!Store.config.value.homeRedirect || Store.redirectPaused) return
             val now = System.currentTimeMillis()
             if (now - lastRedirect < 800) return
@@ -47,6 +49,29 @@ class HomeButtonService : AccessibilityService() {
             // Any other app opened: the "Amazon home screen" pause is over.
             Store.redirectPaused = false
         }
+    }
+
+    private var homeClasses: Set<String>? = null
+
+    /** The activities Fire TV uses for Amazon's home screen. */
+    private fun isAmazonHome(cls: String): Boolean {
+        if (cls.isBlank()) return false
+        val known = homeClasses ?: resolveHomeClasses().also { homeClasses = it }
+        if (cls in known) return true
+        val simple = cls.substringAfterLast('.')
+        return simple.startsWith("HomeActivity") || simple == "LauncherActivity"
+    }
+
+    private fun resolveHomeClasses(): Set<String> {
+        val out = HashSet<String>()
+        try {
+            val home = android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME).setPackage(KnownApps.AMAZON_LAUNCHER)
+            @Suppress("DEPRECATION")
+            packageManager.queryIntentActivities(home, 0).forEach { ri -> ri.activityInfo?.let { out += it.name; it.targetActivity?.let { t -> out += t } } }
+            packageManager.getLaunchIntentForPackage(KnownApps.AMAZON_LAUNCHER)?.component?.className?.let { out += it }
+        } catch (e: Exception) { }
+        return out
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {

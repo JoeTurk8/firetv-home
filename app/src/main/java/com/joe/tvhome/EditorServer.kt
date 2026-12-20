@@ -101,7 +101,8 @@ class EditorServer(private val ctx: Context) : NanoHTTPD(PORT) {
                 .put("serviceOn", HomeButtonService.isEnabled(ctx))
                 .put("usageAccess", Apps.hasUsageAccess(ctx))
                 .put("address", address() ?: "")
-                .put("version", BuildConfig.VERSION_NAME))
+                .put("version", BuildConfig.VERSION_NAME)
+                .put("windows", JSONArray(Store.recentWindows())))
             path == "/api/pin" && method == Method.POST -> {
                 val p = JSONObject(readBody(s)).optString("pin")
                 if (!Regex("\\d{4,8}").matches(p)) return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Use 4 to 8 digits"))

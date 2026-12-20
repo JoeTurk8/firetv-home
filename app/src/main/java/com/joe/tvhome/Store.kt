@@ -38,6 +38,19 @@ object Store {
 
     private val bitmapCache = ConcurrentHashMap<String, Bitmap>()
 
+    /** The last windows that came to the front (for troubleshooting the Home redirect). */
+    private val windowLog = ArrayDeque<String>()
+
+    @Synchronized
+    fun logWindow(pkg: String, cls: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        windowLog.addLast("$t $pkg $cls")
+        while (windowLog.size > 40) windowLog.removeFirst()
+    }
+
+    @Synchronized
+    fun recentWindows(): List<String> = windowLog.toList()
+
     fun init(context: Context) {
         appContext = context.applicationContext
         prefs = appContext.getSharedPreferences("tvhome", Context.MODE_PRIVATE)

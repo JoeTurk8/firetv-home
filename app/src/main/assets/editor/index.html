@@ -490,7 +490,9 @@ function renderBackup() {
     h("div", { class: "inline" }, pin, h("button", { class: "btn primary", onclick: async () => {
       try { const r = await api("/api/pin", { method: "POST", body: JSON.stringify({ pin: pin.value }) }); token = r.token; localStorage.setItem("tvapp-token", token); alert("PIN changed."); }
       catch (e) { alert(e.message); } } }, "Change PIN"))));
-  root.append(h("div", { class: "card" }, h("h3", {}, "About"), h("p", { class: "muted" }, `TV App ${status.version || ""} · editor at ${status.address || location.origin}`)));
+  root.append(h("div", { class: "card" }, h("h3", {}, "About"), h("p", { class: "muted" }, `TV App ${status.version || ""} · editor at ${status.address || location.origin}`),
+    h("details", {}, h("summary", { class: "muted" }, "Troubleshooting: recent screens on the TV"),
+      h("textarea", { readOnly: true, style: { minHeight: "220px" }, value: (status.windows || []).join("\n") || "Nothing yet. The Home button service records this once it is running." }))));
 }
 
 start().catch(() => showLogin());
