@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">TV App</string>
+    <string name="service_name">TV App Home button</string>
+    <string name="service_description">Sends the Home button to TV App and runs the remote button shortcuts you set up. It only watches which app is open; it does not read anything on your screen.</string>
+</resources>

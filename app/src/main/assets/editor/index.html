@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TV App editor</title>
+<style>
+  :root { --bg:#0b0f14; --panel:#121821; --panel2:#18202b; --line:#253041; --text:#e5e7eb; --dim:#9aa4b2; --accent:#3b82f6; --danger:#ef4444; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+  header { position:sticky; top:0; z-index:5; display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:12px 20px; background:#0d131bcc; backdrop-filter:blur(8px); border-bottom:1px solid var(--line); }
+  header h1 { font-size:18px; margin:0 12px 0 0; }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { background:none; border:0; color:var(--dim); padding:8px 12px; border-radius:8px; cursor:pointer; font:inherit; }
+  nav button.on { background:var(--panel2); color:var(--text); }
+  #saved { margin-left:auto; color:var(--dim); font-size:13px; }
+  main { max-width:1100px; margin:0 auto; padding:20px; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  .row-head { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px; }
+  .row-head input[type=text] { font-size:17px; font-weight:600; flex:1; min-width:160px; }
+  .tiles { display:flex; flex-wrap:wrap; gap:12px; min-height:90px; padding:6px; border-radius:10px; border:2px dashed transparent; }
+  .tiles.drop { border-color:var(--accent); }
+  .tile { width:176px; background:var(--panel2); border:1px solid var(--line); border-radius:10px; overflow:hidden; cursor:grab; user-select:none; }
+  .tile.dragging { opacity:.4; }
+  .tile .face { height:99px; display:flex; align-items:center; justify-content:center; text-align:center; font-weight:700; font-size:18px; background:#1f2937; background-size:cover; background-position:center; position:relative; }
+  .tile .face img.icon { width:44px; height:44px; }
+  .tile .face .missing { position:absolute; bottom:4px; left:0; right:0; font-size:11px; font-weight:400; color:#fca5a5; }
+  .tile .meta { padding:6px 8px; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .tile .acts { display:flex; border-top:1px solid var(--line); }
+  .tile .acts button { flex:1; background:none; border:0; color:var(--dim); padding:6px 0; cursor:pointer; font-size:14px; }
+  .tile .acts button:hover { color:var(--text); background:#ffffff0d; }
+  .addtile { width:176px; min-height:150px; display:flex; align-items:center; justify-content:center; border:2px dashed var(--line); border-radius:10px; color:var(--dim); cursor:pointer; background:none; font:inherit; }
+  .addtile:hover { border-color:var(--accent); color:var(--text); }
+  button.btn { background:var(--panel2); color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 12px; cursor:pointer; font:inherit; }
+  button.btn:hover { border-color:#3a475b; }
+  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button.danger { color:#fca5a5; }
+  button.icon { padding:6px 9px; }
+  input[type=text], input[type=url], input[type=password], input[type=number], select, textarea { background:#0d131b; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; }
+  textarea { width:100%; min-height:80px; font-family:ui-monospace,Consolas,monospace; font-size:13px; }
+  input[type=color] { width:44px; height:34px; border:1px solid var(--line); border-radius:8px; background:none; padding:2px; }
+  label.f { display:grid; grid-template-columns:220px 1fr; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid #ffffff08; }
+  label.f > span:first-child { color:var(--dim); }
+  .inline { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .muted { color:var(--dim); font-size:13px; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:99px; font-size:12px; background:#ffffff14; }
+  .pill.ok { background:#14532d; color:#bbf7d0; } .pill.bad { background:#7f1d1d; color:#fecaca; }
+  .swatches { display:flex; gap:6px; flex-wrap:wrap; }
+  .swatch { width:28px; height:28px; border-radius:50%; border:2px solid transparent; cursor:pointer; }
+  .swatch.on { border-color:#fff; }
+  dialog { background:var(--panel); color:var(--text); border:1px solid var(--line); border-radius:14px; padding:0; width:min(720px,94vw); max-height:90vh; }
+  dialog::backdrop { background:#000a; }
+  dialog .body { padding:18px 20px; overflow:auto; max-height:calc(90vh - 70px); }
+  dialog .foot { display:flex; gap:8px; justify-content:flex-end; padding:12px 20px; border-top:1px solid var(--line); flex-wrap:wrap; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:9px; overflow:hidden; flex-wrap:wrap; }
+  .seg button { background:none; border:0; color:var(--dim); padding:7px 12px; cursor:pointer; font:inherit; }
+  .seg button.on { background:var(--accent); color:#fff; }
+  .applist { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; max-height:300px; overflow:auto; margin-top:8px; }
+  .app { display:flex; gap:8px; align-items:center; padding:6px; border:1px solid var(--line); border-radius:8px; cursor:pointer; font-size:13px; background:var(--panel2); }
+  .app.on { border-color:var(--accent); background:#1e3a8a55; }
+  .app img { width:32px; height:32px; flex:none; }
+  .preview { width:213px; height:120px; border-radius:10px; overflow:hidden; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:22px; background:#1f2937 center/cover; border:1px solid var(--line); }
+  #login { max-width:360px; margin:12vh auto; text-align:center; }
+  #login input { font-size:28px; letter-spacing:10px; text-align:center; width:200px; }
+  .hidden { display:none !important; }
+  .list-item { display:flex; gap:10px; align-items:center; padding:8px 0; border-bottom:1px solid #ffffff08; }
+  .list-item img { width:28px; height:28px; }
+  .list-item .grow { flex:1; }
+  @media (max-width:640px) { label.f { grid-template-columns:1fr; gap:4px; } .tile, .addtile { width:46%; } main { padding:12px; } }
+</style>
+</head>
+<body>
+
+<div id="login" class="card hidden">
+  <h2>TV App editor</h2>
+  <p class="muted">Enter the PIN shown at the bottom of your TV screen.</p>
+  <form id="loginForm"><input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8" autofocus><br><br>
+  <button class="btn primary" type="submit">Open editor</button></form>
+  <p id="loginErr" class="muted" style="color:#fca5a5"></p>
+</div>
+
+<div id="app" class="hidden">
+  <header>
+    <h1>TV App</h1>
+    <nav id="tabs">
+      <button data-tab="layout" class="on">Home screen</button>
+      <button data-tab="look">Look</button>
+      <button data-tab="extra">Extra</button>
+      <button data-tab="buttons">Remote &amp; Home button</button>
+      <button data-tab="backup">Backup &amp; PIN</button>
+    </nav>
+    <span id="saved"></span>
+  </header>
+  <main>
+    <section id="tab-layout"></section>
+    <section id="tab-look" class="hidden"></section>
+    <section id="tab-extra" class="hidden"></section>
+    <section id="tab-buttons" class="hidden"></section>
+    <section id="tab-backup" class="hidden"></section>
+  </main>
+</div>
+
+<dialog id="tileDlg"></dialog>
+
+<script>
+"use strict";
+// ---------- tiny helpers ----------
+const $ = s => document.querySelector(s);
+function h(tag, props, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") el.className = v;
+    else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
+    else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "value") el.value = v;
+    else if (k in el && typeof v !== "string") el[k] = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false)
+    el.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return el;
+}
+const uid = () => Math.random().toString(36).slice(2, 10);
+const BUILTINS = [["home","TV App home"],["extra","Extra (all apps)"],["system","System apps"],["settings","TV App settings"],["amazon_home","Amazon home screen"],["fire_settings","Fire TV settings"],["editor","Editor address"]];
+const ACCENTS = ["#3B82F6","#0EA5E9","#14B8A6","#22C55E","#EAB308","#F97316","#EF4444","#EC4899","#8B5CF6","#F9FAFB"];
+const BGS = ["#0B0F14","#000000","#111827","#1E293B","#0B1B3A","#052E16","#2E1065","#3F0D12"];
+const SIZES = [["S","Small"],["M","Medium"],["L","Large"],["XL","Extra large"]];
+
+// ---------- API ----------
+let token = localStorage.getItem("tvapp-token") || "";
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", "X-Token": token, ...(opts.headers || {}) } });
+  if (res.status === 401 && path !== "/api/login") { showLogin(); throw new Error("PIN needed"); }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+const img = (p) => p + (p.includes("?") ? "&" : "?") + "t=" + encodeURIComponent(token);
+const iconUrl = (pkg, banner) => img("/api/icon/" + encodeURIComponent(pkg) + (banner ? "?banner=1" : ""));
+
+let cfg = null, apps = [], browsers = { apps: [], auto: "" }, status = {};
+let saveTimer = null;
+function save() {
+  $("#saved").textContent = "Saving…";
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    try { await api("/api/config", { method: "PUT", body: JSON.stringify(cfg) }); $("#saved").textContent = "Saved. The TV is up to date."; }
+    catch (e) { $("#saved").textContent = "Not saved: " + e.message; }
+  }, 350);
+}
+function change(fn) { fn(); save(); renderAll(); }
+
+// ---------- login ----------
+function showLogin() { $("#app").classList.add("hidden"); $("#login").classList.remove("hidden"); $("#pin").focus(); }
+$("#loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  try {
+    const r = await api("/api/login", { method: "POST", body: JSON.stringify({ pin: $("#pin").value }) });
+    token = r.token; localStorage.setItem("tvapp-token", token); $("#loginErr").textContent = ""; start();
+  } catch (err) { $("#loginErr").textContent = "That PIN didn't match. Check the bottom of the TV screen."; }
+});
+
+async function start() {
+  try { cfg = await api("/api/config"); } catch (e) { return; }
+  $("#login").classList.add("hidden"); $("#app").classList.remove("hidden");
+  [apps, browsers, status] = await Promise.all([
+    api("/api/apps").then(r => r.apps).catch(() => []),
+    api("/api/browsers").catch(() => ({ apps: [], auto: "" })),
+    api("/api/status").catch(() => ({})),
+  ]);
+  renderAll();
+}
+
+// ---------- tabs ----------
+let tab = "layout";
+document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click", () => {
+  tab = b.dataset.tab;
+  document.querySelectorAll("#tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + tab));
+  renderAll();
+}));
+function renderAll() {
+  document.documentElement.style.setProperty("--accent", cfg.accent || "#3B82F6");
+  ({ layout: renderLayout, look: renderLook, extra: renderExtra, buttons: renderButtons, backup: renderBackup })[tab]();
+}
+
+// ---------- tile preview ----------
+function appFor(tile) { return tile.pkgs && tile.pkgs.map(p => apps.find(a => a.pkg === p)).find(Boolean); }
+function tileFace(tile, cls = "face") {
+  const face = h("div", { class: cls });
+  const app = tile.type === "app" ? appFor(tile) : null;
+  if (tile.image) { face.style.backgroundImage = `url("${img("/api/image/" + tile.image)}")`; }
+  else if (tile.color || tile.type !== "app") {
+    face.style.background = tile.color || "#1f2937"; face.style.color = tile.textColor || "#fff"; face.textContent = tile.label;
+  } else if (app) {
+    if (app.banner) face.style.backgroundImage = `url("${iconUrl(app.pkg, true)}")`;
+    else face.append(h("img", { class: "icon", src: iconUrl(app.pkg, false), alt: "" }));
+  } else {
+    face.textContent = tile.label;
+    face.append(h("div", { class: "missing" }, "Not installed"));
+  }
+  return face;
+}
+function describe(tile) {
+  if (tile.type === "app") { const a = appFor(tile); return a ? a.label : "App not installed"; }
+  if (tile.type === "url") return tile.url;
+  if (tile.type === "builtin") return (BUILTINS.find(b => b[0] === tile.builtin) || [, tile.builtin])[1];
+  return "Intent";
+}
+
+// ---------- Home screen tab ----------
+let drag = null; // {rowId, tileId} or {rowId} for a row
+function findRow(id) { return cfg.rows.find(r => r.id === id); }
+function moveTile(fromRow, tileId, toRow, index) {
+  const src = findRow(fromRow), dst = findRow(toRow);
+  const i = src.tiles.findIndex(t => t.id === tileId); if (i < 0) return;
+  const [t] = src.tiles.splice(i, 1);
+  if (src === dst && index > i) index--;
+  dst.tiles.splice(Math.max(0, Math.min(index, dst.tiles.length)), 0, t);
+}
+function renderLayout() {
+  const root = $("#tab-layout"); root.replaceChildren();
+  root.append(h("p", { class: "muted" }, "Drag tiles to reorder them or move them between rows. Changes show on the TV in about a second."));
+  cfg.rows.forEach((row, ri) => {
+    const tiles = h("div", { class: "tiles",
+      ondragover: e => { if (drag && drag.tileId) { e.preventDefault(); tiles.classList.add("drop"); } },
+      ondragleave: () => tiles.classList.remove("drop"),
+      ondrop: e => {
+        e.preventDefault(); tiles.classList.remove("drop"); if (!drag || !drag.tileId) return;
+        // Work out the drop position from the tile under the pointer.
+        const cards = [...tiles.querySelectorAll(".tile")];
+        let index = cards.length;
+        for (let k = 0; k < cards.length; k++) { const r = cards[k].getBoundingClientRect(); if (e.clientY < r.bottom && e.clientX < r.left + r.width / 2) { index = k; break; } }
+        change(() => moveTile(drag.rowId, drag.tileId, row.id, index)); drag = null;
+      } });
+    row.tiles.forEach((t, ti) => {
+      const card = h("div", { class: "tile", draggable: "true",
+        ondragstart: e => { drag = { rowId: row.id, tileId: t.id }; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", t.id); },
+        ondragend: () => card.classList.remove("dragging") },
+        tileFace(t),
+        h("div", { class: "meta", title: describe(t) }, h("b", {}, t.label || "Untitled"), h("div", { class: "muted" }, describe(t))),
+        h("div", { class: "acts" },
+          h("button", { title: "Move left", onclick: () => change(() => moveTile(row.id, t.id, row.id, ti - 1)) }, "◁"),
+          h("button", { title: "Edit", onclick: () => openTileDialog(row.id, t) }, "✎"),
+          h("button", { title: "Open on TV", onclick: () => launch(t) }, "▶"),
+          h("button", { title: "Remove", onclick: () => { if (confirm(`Remove "${t.label}"?`)) change(() => row.tiles.splice(ti, 1)); } }, "✕"),
+          h("button", { title: "Move right", onclick: () => change(() => moveTile(row.id, t.id, row.id, ti + 2)) }, "▷")));
+      tiles.append(card);
+    });
+    tiles.append(h("button", { class: "addtile", onclick: () => openTileDialog(row.id, null) }, "+ Add tile"));
+
+    root.append(h("div", { class: "card" },
+      h("div", { class: "row-head" },
+        h("input", { type: "text", value: row.name, placeholder: "Row name", onchange: e => change(() => row.name = e.target.value) }),
+        h("label", { class: "inline muted" }, h("input", { type: "checkbox", checked: row.showName, onchange: e => change(() => row.showName = e.target.checked) }), "Show name"),
+        h("select", { onchange: e => change(() => row.tileSize = e.target.value) },
+          h("option", { value: "", selected: !row.tileSize }, "Tile size: default"),
+          SIZES.map(([v, l]) => h("option", { value: v, selected: row.tileSize === v }, "Tile size: " + l))),
+        h("button", { class: "btn icon", title: "Move row up", disabled: ri === 0, onclick: () => change(() => cfg.rows.splice(ri - 1, 0, cfg.rows.splice(ri, 1)[0])) }, "↑"),
+        h("button", { class: "btn icon", title: "Move row down", disabled: ri === cfg.rows.length - 1, onclick: () => change(() => cfg.rows.splice(ri + 1, 0, cfg.rows.splice(ri, 1)[0])) }, "↓"),
+        h("button", { class: "btn danger", onclick: () => { if (confirm(`Delete the row "${row.name}" and its ${row.tiles.length} tiles?`)) change(() => cfg.rows.splice(ri, 1)); } }, "Delete row")),
+      tiles));
+  });
+  root.append(h("button", { class: "btn primary", onclick: () => change(() => cfg.rows.push({ id: uid(), name: "New row", tiles: [], tileSize: "", showName: true })) }, "+ Add row"));
+}
+async function launch(tile) {
+  try { const r = await api("/api/launch", { method: "POST", body: JSON.stringify(tile) }); $("#saved").textContent = r.ok ? `Opened "${tile.label}" on the TV.` : "The TV couldn't open that."; }
+  catch (e) { $("#saved").textContent = e.message; }
+}
+
+// ---------- tile dialog ----------
+function openTileDialog(rowId, existing) {
+  const dlg = $("#tileDlg");
+  const t = existing ? JSON.parse(JSON.stringify(existing)) :
+    { id: uid(), label: "", type: "app", pkgs: [], url: "", browserPkg: "auto", intentUri: "", builtin: "extra", color: "", image: "", textColor: "#FFFFFF" };
+  let style = t.image ? "image" : (t.color ? "color" : "banner");
+  let search = "", showSystem = false;
+
+  function render() {
+    const body = h("div", { class: "body" });
+    body.append(h("h3", { style: { marginTop: 0 } }, existing ? "Edit tile" : "Add a tile"));
+    body.append(h("div", { class: "seg" }, [["app", "App"], ["url", "Web link"], ["builtin", "TV App screen"], ["intent", "Advanced"]].map(([v, l]) =>
+      h("button", { class: t.type === v ? "on" : "", onclick: () => { t.type = v; if (v !== "app" && style === "banner") style = "color"; if (style === "color" && !t.color) t.color = cfg.accent; render(); } }, l))));
+
+    if (t.type === "app") {
+      const list = h("div", { class: "applist" });
+      const q = search.toLowerCase();
+      apps.filter(a => (showSystem || !a.system) && (!q || a.label.toLowerCase().includes(q) || a.pkg.includes(q))).forEach(a => {
+        list.append(h("div", { class: "app" + (t.pkgs[0] === a.pkg ? " on" : ""), onclick: () => { t.pkgs = [a.pkg]; if (!t.label || apps.some(x => x.label === t.label)) t.label = a.label; render(); } },
+          h("img", { src: iconUrl(a.pkg, false), alt: "", loading: "lazy" }), h("span", {}, a.label)));
+      });
+      body.append(h("div", { class: "inline", style: { marginTop: "14px" } },
+        h("input", { type: "text", placeholder: "Search your apps…", value: search, style: { flex: 1 }, oninput: e => { search = e.target.value; const pos = e.target.selectionStart; render(); const s = dlg.querySelector("input[type=text]"); s.focus(); s.setSelectionRange(pos, pos); } }),
+        h("label", { class: "inline muted" }, h("input", { type: "checkbox", checked: showSystem, onchange: e => { showSystem = e.target.checked; render(); } }), "Include system apps")), list);
+      if (t.pkgs.length > 1) body.append(h("p", { class: "muted" }, "This tile tries these apps in order: " + t.pkgs.join(", ")));
+    }
+    if (t.type === "url") {
+      const opts = [["auto", "Amazon's Internet browser" + (browsers.auto ? "" : " (not found)")], ["", "Let Fire TV choose (best for app deep links)"]]
+        .concat(browsers.apps.filter(a => a.pkg !== browsers.auto).map(a => [a.pkg, a.label]))
+        .concat(apps.filter(a => !browsers.apps.some(b => b.pkg === a.pkg)).map(a => [a.pkg, a.label + " (app)"]));
+      body.append(
+        h("label", { class: "f" }, h("span", {}, "Link"), h("input", { type: "url", value: t.url, placeholder: "https://… or youtube.com/@channel or spotify:playlist:…", oninput: e => t.url = e.target.value.trim() })),
+        h("label", { class: "f" }, h("span", {}, "Open with"), h("select", { onchange: e => t.browserPkg = e.target.value }, opts.map(([v, l]) => h("option", { value: v, selected: t.browserPkg === v }, l)))),
+        h("p", { class: "muted" }, "Tip: to open a YouTube video or channel in the YouTube app, paste its link and pick YouTube under Open with."));
+    }
+    if (t.type === "builtin") {
+      body.append(h("label", { class: "f" }, h("span", {}, "Screen"), h("select", { onchange: e => { t.builtin = e.target.value; if (!t.label || BUILTINS.some(b => b[1] === t.label)) t.label = BUILTINS.find(b => b[0] === t.builtin)[1]; render(); } },
+        BUILTINS.map(([v, l]) => h("option", { value: v, selected: t.builtin === v }, l)))));
+      if (!t.label) t.label = (BUILTINS.find(b => b[0] === t.builtin) || [, ""])[1];
+    }
+    if (t.type === "intent") {
+      body.append(h("p", { class: "muted" }, "An Android intent URI, e.g. intent:#Intent;action=android.intent.action.VIEW;component=com.example/.MainActivity;end"),
+        h("textarea", { value: t.intentUri, oninput: e => t.intentUri = e.target.value.trim() }));
+    }
+
+    // appearance
+    const preview = tileFace(t, "preview");
+    body.append(h("h4", {}, "How it looks"));
+    body.append(h("div", { class: "inline", style: { alignItems: "flex-start", gap: "20px" } }, preview, h("div", { style: { flex: 1, minWidth: "260px" } },
+      h("label", { class: "f" }, h("span", {}, "Name"), h("input", { type: "text", value: t.label, oninput: e => { t.label = e.target.value; if (!t.image && (t.color || t.type !== "app")) preview.textContent = t.label; } })),
+      h("label", { class: "f" }, h("span", {}, "Picture"), h("div", { class: "seg" }, [["banner", "App's banner"], ["color", "Colour + name"], ["image", "My picture"]].map(([v, l]) =>
+        h("button", { class: style === v ? "on" : "", disabled: v === "banner" && t.type !== "app", onclick: () => {
+          style = v; if (v === "banner") { t.color = ""; t.image = ""; } if (v === "color") { t.image = ""; t.color = t.color || cfg.accent; } render(); } }, l)))),
+      style === "color" && h("label", { class: "f" }, h("span", {}, "Colours"), h("div", { class: "inline" },
+        h("input", { type: "color", value: t.color || "#3B82F6", oninput: e => { t.color = e.target.value; preview.style.background = t.color; } }), "Tile",
+        h("input", { type: "color", value: t.textColor || "#FFFFFF", oninput: e => { t.textColor = e.target.value; preview.style.color = t.textColor; } }), "Text")),
+      style === "image" && h("label", { class: "f" }, h("span", {}, "Upload"), h("input", { type: "file", accept: "image/*", onchange: async e => {
+        const f = e.target.files[0]; if (!f) return;
+        try { t.image = await uploadImage(f, 640, 360); t.color = ""; render(); } catch (err) { alert("Couldn't upload: " + err.message); } } })))));
+
+    const foot = h("div", { class: "foot" },
+      h("button", { class: "btn", onclick: () => launch(t) }, "▶ Open on TV"),
+      h("span", { style: { flex: 1 } }),
+      h("button", { class: "btn", onclick: () => dlg.close() }, "Cancel"),
+      h("button", { class: "btn primary", onclick: () => {
+        if (t.type === "app" && !t.pkgs.length) return alert("Pick an app first.");
+        if (t.type === "url" && !t.url) return alert("Enter a link first.");
+        if (style === "image" && !t.image) style = "color";
+        change(() => {
+          const row = findRow(rowId);
+          const i = row.tiles.findIndex(x => x.id === t.id);
+          if (i >= 0) row.tiles[i] = t; else row.tiles.push(t);
+        });
+        dlg.close();
+      } }, existing ? "Save" : "Add tile"));
+    dlg.replaceChildren(body, foot);
+  }
+  render();
+  dlg.showModal();
+}
+
+// Shrinks a picture in the browser before sending it, so the TV stays fast.
+function uploadImage(file, maxW, maxH) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("can't read file"));
+    reader.onload = () => {
+      const im = new Image();
+      im.onerror = () => reject(new Error("not a picture"));
+      im.onload = async () => {
+        const scale = Math.min(1, maxW / im.width, maxH / im.height);
+        const c = document.createElement("canvas");
+        c.width = Math.round(im.width * scale); c.height = Math.round(im.height * scale);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+        const data = c.toDataURL("image/jpeg", 0.85);
+        try { const r = await api("/api/image", { method: "POST", body: JSON.stringify({ data }) }); resolve(r.name); } catch (e) { reject(e); }
+      };
+      im.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ---------- Look tab ----------
+function field(label, control, note) { return h("label", { class: "f" }, h("span", {}, label), h("div", {}, control, note ? h("div", { class: "muted" }, note) : null)); }
+function check(key, text) { return h("label", { class: "inline" }, h("input", { type: "checkbox", checked: !!cfg[key], onchange: e => change(() => cfg[key] = e.target.checked) }), text || ""); }
+function select(key, options, parse = v => v) { return h("select", { onchange: e => change(() => cfg[key] = parse(e.target.value)) }, options.map(([v, l]) => h("option", { value: v, selected: String(cfg[key]) === v }, l))); }
+function swatches(key, list) {
+  return h("div", { class: "inline" }, h("div", { class: "swatches" }, list.map(c => h("div", { class: "swatch" + (String(cfg[key]).toUpperCase() === c ? " on" : ""), style: { background: c }, title: c, onclick: () => change(() => cfg[key] = c) }))),
+    h("input", { type: "color", value: cfg[key], onchange: e => change(() => cfg[key] = e.target.value.toUpperCase()) }));
+}
+function renderLook() {
+  const root = $("#tab-look"); root.replaceChildren();
+  root.append(h("div", { class: "card" }, h("h3", {}, "Top bar"),
+    field("Title", h("input", { type: "text", value: cfg.title, onchange: e => change(() => cfg.title = e.target.value) })),
+    field("Greeting", check("greeting", "Show \"Good morning / afternoon / evening\" instead of the title")),
+    field("Clock", h("div", { class: "inline" }, check("showClock", "Show"), select("clock24", [["false", "12 hour"], ["true", "24 hour"]], v => v === "true"), check("showDate", "Show the date"))),
+  ));
+  root.append(h("div", { class: "card" }, h("h3", {}, "Colours and background"),
+    field("Accent colour", swatches("accent", ACCENTS), "The outline on the selected tile and the buttons."),
+    field("Background colour", swatches("background", BGS)),
+    field("Text colour", h("input", { type: "color", value: cfg.textColor, onchange: e => change(() => cfg.textColor = e.target.value) })),
+    field("Background picture", h("div", { class: "inline" },
+      h("input", { type: "file", accept: "image/*", onchange: async e => { const f = e.target.files[0]; if (!f) return; try { const n = await uploadImage(f, 1920, 1080); change(() => cfg.backgroundImage = n); } catch (err) { alert(err.message); } } }),
+      cfg.backgroundImage && h("button", { class: "btn danger", onclick: () => change(() => cfg.backgroundImage = "") }, "Remove picture"))),
+    field("Darken the picture", h("div", { class: "inline" }, h("input", { type: "range", min: 0, max: 90, value: cfg.dim, onchange: e => change(() => cfg.dim = +e.target.value) }), cfg.dim + "%"), "Keeps tiles readable over a busy photo."),
+  ));
+  root.append(h("div", { class: "card" }, h("h3", {}, "Tiles"),
+    field("Tile size", select("tileSize", SIZES)),
+    field("Corners", h("div", { class: "inline" }, h("input", { type: "range", min: 0, max: 30, value: cfg.corner, onchange: e => change(() => cfg.corner = +e.target.value) }), cfg.corner + " px")),
+    field("App names", select("labels", [["focused", "Only on the selected tile"], ["always", "Always"], ["never", "Never"]])),
+    field("Font", select("font", [["sans", "Standard"], ["serif", "Serif"], ["mono", "Monospace"], ["cursive", "Handwriting"]])),
+    field("Home screen buttons", check("showShortcuts", "Show the Extra and Settings buttons under the rows")),
+    field("Editor address", check("showEditorHint", "Show this editor's address and PIN at the bottom of the TV")),
+  ));
+}
+
+// ---------- Extra tab ----------
+function renderExtra() {
+  const root = $("#tab-extra"); root.replaceChildren();
+  root.append(h("div", { class: "card" }, h("h3", {}, "Extra page"),
+    h("p", { class: "muted" }, "Extra lists every app on the TV. System apps are on their own page behind the System Apps button."),
+    field("Sort", select("extraSort", [["used", "Most used first"], ["az", "A to Z"]]), status.usageAccess ? "Uses the TV's own usage data." : "Counts what you open from TV App. Run \"Set up the Home button\" on the TV to use the TV's usage data instead."),
+    field("Tile size", select("extraTileSize", SIZES))));
+  const list = h("div", {});
+  apps.filter(a => !a.system).forEach(a => {
+    const hidden = cfg.hiddenApps.includes(a.pkg);
+    list.append(h("div", { class: "list-item" }, h("img", { src: iconUrl(a.pkg, false), alt: "", loading: "lazy" }), h("span", { class: "grow" }, a.label, " ", h("span", { class: "muted" }, a.pkg)),
+      h("label", { class: "inline muted" }, h("input", { type: "checkbox", checked: !hidden, onchange: e => change(() => {
+        cfg.hiddenApps = e.target.checked ? cfg.hiddenApps.filter(p => p !== a.pkg) : [...cfg.hiddenApps, a.pkg]; }) }), "Show in Extra")));
+  });
+  root.append(h("div", { class: "card" }, h("h3", {}, "Apps"), list));
+}
+
+// ---------- Buttons tab ----------
+function actionOptions() {
+  return BUILTINS.map(([v, l]) => ["builtin:" + v, l]).concat(cfg.rows.flatMap(r => r.tiles).map(t => ["tile:" + t.id, "Tile: " + (t.label || "Untitled")]))
+    .concat(apps.map(a => ["app:" + a.pkg, "App: " + a.label]));
+}
+function actionLabel(a) { const o = actionOptions().find(x => x[0] === a); return o ? o[1] : a; }
+let learnState = null;
+async function learn() {
+  try {
+    const r = await api("/api/learn", { method: "POST" });
+    if (!r.serviceOn) { alert("The Home button service isn't on yet. See the steps above."); await api("/api/learn", { method: "DELETE" }); return; }
+  } catch (e) { return alert(e.message); }
+  learnState = { waiting: true }; renderButtons();
+  const until = Date.now() + 30000;
+  while (Date.now() < until && learnState && learnState.waiting) {
+    await new Promise(r => setTimeout(r, 500));
+    const s = await api("/api/learn").catch(() => null);
+    if (s && s.code !== null && s.code !== undefined) { learnState = { code: String(s.code), name: s.name }; renderButtons(); return; }
+  }
+  if (learnState && learnState.waiting) { learnState = null; api("/api/learn", { method: "DELETE" }); renderButtons(); }
+}
+async function renderButtons() {
+  const root = $("#tab-buttons"); root.replaceChildren();
+  status = await api("/api/status").catch(() => status);
+  root.append(h("div", { class: "card" }, h("h3", {}, "Home button"),
+    field("Service", h("span", { class: "pill " + (status.serviceOn ? "ok" : "bad") }, status.serviceOn ? "Running" : "Not set up"),
+      status.serviceOn ? "" : "On the TV open TV App > Settings > \"Set up the Home button on this TV\". The README has the other ways."),
+    field("Home opens TV App", check("homeRedirect", "Send the Home button to TV App"), "Turn off to get Amazon's home screen back. You may see Amazon's screen flash for a moment before TV App appears.")));
+  const card = h("div", { class: "card" }, h("h3", {}, "Remote button shortcuts"),
+    h("p", { class: "muted" }, "Click Learn, then press a button on the remote. ☰ Menu and the playback buttons usually work; the Netflix and Prime buttons may not. Arrows, OK, Back and Home can't be used, so the remote always keeps working. Inside TV App, ☰ still opens the tile menu."));
+  if (learnState && learnState.waiting) card.append(h("p", {}, h("b", {}, "Press a button on the remote now… "), h("button", { class: "btn", onclick: () => { learnState = null; api("/api/learn", { method: "DELETE" }); renderButtons(); } }, "Cancel")));
+  else if (learnState && learnState.code) {
+    let choice = "builtin:home";
+    card.append(h("div", { class: "inline" }, h("b", {}, learnState.name + " opens: "),
+      h("select", { onchange: e => choice = e.target.value }, actionOptions().map(([v, l]) => h("option", { value: v }, l))),
+      h("button", { class: "btn primary", onclick: () => { const code = learnState.code; learnState = null; change(() => cfg.buttons[code] = choice); } }, "Save"),
+      h("button", { class: "btn", onclick: () => { learnState = null; renderButtons(); } }, "Cancel")));
+  } else card.append(h("button", { class: "btn primary", onclick: learn }, "Learn a button"));
+  Object.entries(cfg.buttons).forEach(([code, action]) => card.append(h("div", { class: "list-item" },
+    h("span", { class: "grow" }, h("b", {}, "Button " + code), " → ", actionLabel(action)),
+    h("button", { class: "btn danger", onclick: () => change(() => delete cfg.buttons[code]) }, "Remove"))));
+  root.append(card);
+}
+
+// ---------- Backup tab ----------
+function renderBackup() {
+  const root = $("#tab-backup"); root.replaceChildren();
+  root.append(h("div", { class: "card" }, h("h3", {}, "Backup"),
+    h("p", { class: "muted" }, "Save your whole layout, including pictures, as one file. Import it to restore it or to copy it to another Fire TV."),
+    h("div", { class: "inline" },
+      h("button", { class: "btn primary", onclick: async () => {
+        const data = await api("/api/export");
+        const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" })), download: "tv-app-layout-" + new Date().toISOString().slice(0, 10) + ".json" });
+        document.body.append(a); a.click(); a.remove();
+      } }, "Export layout"),
+      h("label", { class: "btn" }, "Import layout…", h("input", { type: "file", accept: ".json,application/json", class: "hidden", onchange: async e => {
+        const f = e.target.files[0]; if (!f) return;
+        if (!confirm("Replace the current layout with this file?")) return;
+        try { await api("/api/import", { method: "POST", body: await f.text() }); cfg = await api("/api/config"); renderAll(); $("#saved").textContent = "Imported."; }
+        catch (err) { alert("Couldn't import: " + err.message); } } })),
+      h("button", { class: "btn danger", onclick: async () => { if (!confirm("Reset to the starter layout? Your rows and tiles will be replaced.")) return; cfg = await api("/api/reset", { method: "POST" }); renderAll(); } }, "Reset to starter layout"))));
+  const pin = h("input", { type: "text", inputmode: "numeric", maxlength: 8, placeholder: "New PIN" });
+  root.append(h("div", { class: "card" }, h("h3", {}, "Editor PIN"),
+    h("p", { class: "muted" }, "Anyone on your Wi-Fi needs this PIN to change your screen. Changing it signs out every other browser."),
+    h("div", { class: "inline" }, pin, h("button", { class: "btn primary", onclick: async () => {
+      try { const r = await api("/api/pin", { method: "POST", body: JSON.stringify({ pin: pin.value }) }); token = r.token; localStorage.setItem("tvapp-token", token); alert("PIN changed."); }
+      catch (e) { alert(e.message); } } }, "Change PIN"))));
+  root.append(h("div", { class: "card" }, h("h3", {}, "About"), h("p", { class: "muted" }, `TV App ${status.version || ""} · editor at ${status.address || location.origin}`)));
+}
+
+start().catch(() => showLogin());
+if (!token) showLogin();
+</script>
+</body>
+</html>
