@@ -36,19 +36,42 @@ class HomeButtonService : AccessibilityService() {
         Store.logWindow(pkg, cls)
         foregroundPkg = pkg
 
+        if (pkg in AMAZON_MENUS) {
+            // Fire TV settings and the hold-Home menu are drawn on top of Amazon's home screen
+            // (which reports itself at the same moment), so leave Amazon's home alone until
+            // the person presses Home or opens another app.
+            inAmazonMenu = true
+            inAmazonMenuSince = System.currentTimeMillis()
+            return
+        }
+
         if (pkg == KnownApps.AMAZON_LAUNCHER) {
-            // Amazon's launcher app also shows its quick menu (hold Home), settings pages and
-            // other overlays. Only its real home screen activity is sent to TV App.
+            // Only Amazon's real home screen activity is sent to TV App, not its overlays.
             if (!isAmazonHome(cls)) return
+            if (inAmazonMenu && System.currentTimeMillis() - inAmazonMenuSince < 30 * 60 * 1000) return
+            inAmazonMenu = false
             if (!Store.config.value.homeRedirect || Store.redirectPaused) return
             val now = System.currentTimeMillis()
             if (now - lastRedirect < 800) return
             lastRedirect = now
             Launcher.showPage(this, Builtin.HOME)
-        } else if (pkg != packageName) {
-            // Any other app opened: the "Amazon home screen" pause is over.
-            Store.redirectPaused = false
+        } else {
+            // TV App or any other app opened: the menu and "Amazon home screen" pauses are over.
+            inAmazonMenu = false
+            if (pkg != packageName) Store.redirectPaused = false
         }
+    }
+
+    @Volatile private var inAmazonMenu = false
+    @Volatile private var inAmazonMenuSince = 0L
+
+    /** Called when the Home button is seen: always go to TV App (unless switched off). */
+    private fun onHomePressed() {
+        inAmazonMenu = false
+        Store.redirectPaused = false
+        if (!Store.config.value.homeRedirect) return
+        lastRedirect = System.currentTimeMillis()
+        Launcher.showPage(this, Builtin.HOME)
     }
 
     private var homeClasses: Set<String>? = null
@@ -76,6 +99,15 @@ class HomeButtonService : AccessibilityService() {
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
+        if (event.action == KeyEvent.ACTION_UP && code !in setOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN,
+                KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT)) {
+            Store.logWindow("key", keyName(code))
+        }
+        if (code == KeyEvent.KEYCODE_HOME) {
+            // Never swallow Home; just make sure it lands on TV App.
+            if (event.action == KeyEvent.ACTION_UP) onHomePressed()
+            return false
+        }
         if (code in PROTECTED_KEYS) return false
 
         if (Store.learning.value) {
@@ -102,6 +134,9 @@ class HomeButtonService : AccessibilityService() {
 
     companion object {
         @Volatile var instance: HomeButtonService? = null
+
+        /** Amazon's settings app and hold-Home menu. */
+        val AMAZON_MENUS = setOf("com.amazon.tv.settings.v2", "com.amazon.tv.settings", "com.amazon.tv.quicksettings.ui")
 
         /** Arrows, OK and Back can never be mapped, so the remote can't end up unusable. */
         val PROTECTED_KEYS = setOf(
