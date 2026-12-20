@@ -58,8 +58,11 @@ fun HomeScreen(config: Config, tick: Int, openPage: (String) -> Unit) {
     val accent = config.accentColor
 
     Column(Modifier.fillMaxSize().padding(horizontal = 56.dp, vertical = 36.dp)) {
-        TopBar(config)
-        Spacer(Modifier.height(28.dp))
+        val allGames by com.joe.tvhome.Scores.games.collectAsState()
+        val games = if (config.showScores) com.joe.tvhome.Scores.visible(config, allGames) else emptyList()
+        TopBar(config, if (config.scoresPosition == "corner") games else emptyList(), openPage)
+        if (config.scoresPosition != "corner" && games.isNotEmpty()) ScoresStrip(config, games, openPage)
+        Spacer(Modifier.height(24.dp))
 
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             if (config.rows.all { it.tiles.isEmpty() }) {
@@ -142,13 +145,22 @@ fun HomeScreen(config: Config, tick: Int, openPage: (String) -> Unit) {
 }
 
 @Composable
-private fun TopBar(config: Config) {
+private fun TopBar(config: Config, cornerGames: List<com.joe.tvhome.Game>, openPage: (String) -> Unit) {
+    val weather by com.joe.tvhome.Weather.now.collectAsState()
     val now by produceState(System.currentTimeMillis()) {
         while (true) { value = System.currentTimeMillis(); delay(1000) }
     }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         val title = if (config.greeting) greeting(now) else config.title
         Text(title, color = config.textCol, fontSize = 34.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+        if (cornerGames.isNotEmpty()) ScoresCorner(config, cornerGames, openPage)
+        val w = weather
+        if (config.showWeather && w != null) {
+            Column(horizontalAlignment = Alignment.End, modifier = Modifier.padding(end = 28.dp)) {
+                Text("${w.icon}  ${w.temp}°", color = config.textCol, fontSize = 30.sp, fontWeight = FontWeight.Medium)
+                Text("${w.text} · H ${w.high}° L ${w.low}°", color = config.textCol.copy(alpha = 0.7f), fontSize = 16.sp)
+            }
+        }
         if (config.showClock) {
             Column(horizontalAlignment = Alignment.End) {
                 val time = SimpleDateFormat(if (config.clock24) "HH:mm" else "h:mm a", Locale.getDefault()).format(Date(now))

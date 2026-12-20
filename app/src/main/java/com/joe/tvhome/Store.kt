@@ -80,9 +80,12 @@ object Store {
 
     @Synchronized
     fun update(transform: (Config) -> Config) {
-        val next = transform(_config.value)
+        val prev = _config.value
+        val next = transform(prev)
         write(next)
         _config.value = next
+        if (prev.showScores != next.showScores || prev.scoreLeagues != next.scoreLeagues) Scores.refresh()
+        if (prev.showWeather != next.showWeather || prev.weatherPlace != next.weatherPlace || prev.weatherUnits != next.weatherUnits) Weather.refresh()
         cleanImages(next)
     }
 

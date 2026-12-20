@@ -21,6 +21,7 @@ object Builtin {
     const val AMAZON_HOME = "amazon_home"
     const val FIRE_SETTINGS = "fire_settings"
     const val EDITOR = "editor"
+    const val SCORES = "scores"
 
     val all = listOf(
         HOME to "TV App home",
@@ -30,6 +31,7 @@ object Builtin {
         AMAZON_HOME to "Amazon home screen",
         FIRE_SETTINGS to "Fire TV settings",
         EDITOR to "Editor address",
+        SCORES to "Scores",
     )
 
     fun label(id: String) = all.firstOrNull { it.first == id }?.second ?: id
@@ -128,7 +130,25 @@ data class Config(
     val rows: List<Row> = emptyList(),
     /** Remote key code to action, e.g. "82" -> "builtin:extra" or "tile:<id>". */
     val buttons: Map<String, String> = emptyMap(),
+    // ---- Scores ----
+    val showScores: Boolean = true,
+    val scoreLeagues: List<String> = listOf("nfl", "nhl"),
+    /** live (only while games are on), today (today's games) or always. */
+    val scoresWhen: String = "live",
+    /** top (scrolling strip) or corner (small card). */
+    val scoresPosition: String = "top",
+    /** Favourite teams as "league:ABBR", e.g. "nfl:KC". */
+    val favTeams: List<String> = emptyList(),
+    val scoresFavOnly: Boolean = false,
+    // ---- Weather ----
+    val showWeather: Boolean = true,
+    /** City, ZIP code or "lat,lon". */
+    val weatherPlace: String = "",
+    /** F or C. */
+    val weatherUnits: String = "F",
 ) {
+    fun favTeamsFor(league: String) = favTeams.filter { it.startsWith("$league:") }.map { it.substringAfter(':') }
+
     fun allTiles() = rows.flatMap { it.tiles }
 
     fun toJson(): JSONObject = JSONObject()
@@ -143,6 +163,10 @@ data class Config(
         .put("hiddenApps", JSONArray(hiddenApps))
         .put("rows", JSONArray().apply { rows.forEach { put(it.toJson()) } })
         .put("buttons", JSONObject().apply { buttons.forEach { (k, v) -> put(k, v) } })
+        .put("showScores", showScores).put("scoreLeagues", JSONArray(scoreLeagues))
+        .put("scoresWhen", scoresWhen).put("scoresPosition", scoresPosition)
+        .put("favTeams", JSONArray(favTeams)).put("scoresFavOnly", scoresFavOnly)
+        .put("showWeather", showWeather).put("weatherPlace", weatherPlace).put("weatherUnits", weatherUnits)
 
     companion object {
         fun fromJson(o: JSONObject): Config {
@@ -172,6 +196,15 @@ data class Config(
                 hiddenApps = o.optJSONArray("hiddenApps").strings(),
                 rows = o.optJSONArray("rows").objects().map { Row.fromJson(it) },
                 buttons = buttons,
+                showScores = o.optBoolean("showScores", d.showScores),
+                scoreLeagues = if (o.has("scoreLeagues")) o.optJSONArray("scoreLeagues").strings() else d.scoreLeagues,
+                scoresWhen = o.optString("scoresWhen", d.scoresWhen),
+                scoresPosition = o.optString("scoresPosition", d.scoresPosition),
+                favTeams = o.optJSONArray("favTeams").strings(),
+                scoresFavOnly = o.optBoolean("scoresFavOnly", d.scoresFavOnly),
+                showWeather = o.optBoolean("showWeather", d.showWeather),
+                weatherPlace = o.optString("weatherPlace", d.weatherPlace),
+                weatherUnits = o.optString("weatherUnits", d.weatherUnits),
             )
         }
 

@@ -102,7 +102,11 @@ class EditorServer(private val ctx: Context) : NanoHTTPD(PORT) {
                 .put("usageAccess", Apps.hasUsageAccess(ctx))
                 .put("address", address() ?: "")
                 .put("version", BuildConfig.VERSION_NAME)
-                .put("windows", JSONArray(Store.recentWindows())))
+                .put("windows", JSONArray(Store.recentWindows()))
+                .put("scoresError", Scores.lastError ?: "")
+                .put("games", Scores.games.value.size)
+                .put("weather", Weather.now.value?.let { "${it.place}: ${it.temp}°${it.units}, ${it.text}" } ?: "")
+                .put("weatherError", Weather.lastError ?: ""))
             path == "/api/pin" && method == Method.POST -> {
                 val p = JSONObject(readBody(s)).optString("pin")
                 if (!Regex("\\d{4,8}").matches(p)) return json(Response.Status.BAD_REQUEST, JSONObject().put("error", "Use 4 to 8 digits"))

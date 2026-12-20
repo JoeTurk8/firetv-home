@@ -51,6 +51,7 @@ class MainActivity : ComponentActivity() {
                     Builtin.EXTRA -> AppsScreen(config, system = false, tick = t, openPage = open)
                     Builtin.SYSTEM -> AppsScreen(config, system = true, tick = t, openPage = open)
                     Builtin.SETTINGS, Builtin.EDITOR -> SettingsScreen(config, t, open)
+                    Builtin.SCORES -> com.joe.tvhome.ui.ScoresScreen(config, open)
                     else -> HomeScreen(config, t, open)
                 }
             }
@@ -59,7 +60,7 @@ class MainActivity : ComponentActivity() {
 
     private fun setPage(p: String) {
         page.value = when (p) {
-            Builtin.EXTRA, Builtin.SYSTEM, Builtin.SETTINGS, Builtin.EDITOR, Builtin.HOME -> p
+            Builtin.EXTRA, Builtin.SYSTEM, Builtin.SETTINGS, Builtin.EDITOR, Builtin.HOME, Builtin.SCORES -> p
             else -> { Launcher.openBuiltin(this, p); page.value }
         }
     }

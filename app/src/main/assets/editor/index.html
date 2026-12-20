@@ -86,6 +86,7 @@
       <button data-tab="layout" class="on">Home screen</button>
       <button data-tab="look">Look</button>
       <button data-tab="extra">Extra</button>
+      <button data-tab="scores">Scores &amp; weather</button>
       <button data-tab="buttons">Remote &amp; Home button</button>
       <button data-tab="backup">Backup &amp; PIN</button>
     </nav>
@@ -95,6 +96,7 @@
     <section id="tab-layout"></section>
     <section id="tab-look" class="hidden"></section>
     <section id="tab-extra" class="hidden"></section>
+    <section id="tab-scores" class="hidden"></section>
     <section id="tab-buttons" class="hidden"></section>
     <section id="tab-backup" class="hidden"></section>
   </main>
@@ -122,7 +124,12 @@ function h(tag, props, ...kids) {
   return el;
 }
 const uid = () => Math.random().toString(36).slice(2, 10);
-const BUILTINS = [["home","TV App home"],["extra","Extra (all apps)"],["system","System apps"],["settings","TV App settings"],["amazon_home","Amazon home screen"],["fire_settings","Fire TV settings"],["editor","Editor address"]];
+const LEAGUES = [["nfl","NFL"],["nhl","NHL"]];
+const TEAMS = {
+  nfl: ["ARI","ATL","BAL","BUF","CAR","CHI","CIN","CLE","DAL","DEN","DET","GB","HOU","IND","JAX","KC","LV","LAC","LAR","MIA","MIN","NE","NO","NYG","NYJ","PHI","PIT","SF","SEA","TB","TEN","WSH"],
+  nhl: ["ANA","BOS","BUF","CGY","CAR","CHI","COL","CBJ","DAL","DET","EDM","FLA","LA","MIN","MTL","NSH","NJ","NYI","NYR","OTT","PHI","PIT","SJ","SEA","STL","TB","TOR","UTAH","VAN","VGK","WSH","WPG"],
+};
+const BUILTINS = [["home","TV App home"],["scores","Scores"],["extra","Extra (all apps)"],["system","System apps"],["settings","TV App settings"],["amazon_home","Amazon home screen"],["fire_settings","Fire TV settings"],["editor","Editor address"]];
 const ACCENTS = ["#3B82F6","#0EA5E9","#14B8A6","#22C55E","#EAB308","#F97316","#EF4444","#EC4899","#8B5CF6","#F9FAFB"];
 const BGS = ["#0B0F14","#000000","#111827","#1E293B","#0B1B3A","#052E16","#2E1065","#3F0D12"];
 const SIZES = [["S","Small"],["M","Medium"],["L","Large"],["XL","Extra large"]];
@@ -182,7 +189,7 @@ document.querySelectorAll("#tabs button").forEach(b => b.addEventListener("click
 }));
 function renderAll() {
   document.documentElement.style.setProperty("--accent", cfg.accent || "#3B82F6");
-  ({ layout: renderLayout, look: renderLook, extra: renderExtra, buttons: renderButtons, backup: renderBackup })[tab]();
+  ({ layout: renderLayout, look: renderLook, extra: renderExtra, scores: renderScores, buttons: renderButtons, backup: renderBackup })[tab]();
 }
 
 // ---------- tile preview ----------
@@ -421,6 +428,38 @@ function renderExtra() {
         cfg.hiddenApps = e.target.checked ? cfg.hiddenApps.filter(p => p !== a.pkg) : [...cfg.hiddenApps, a.pkg]; }) }), "Show in Extra")));
   });
   root.append(h("div", { class: "card" }, h("h3", {}, "Apps"), list));
+}
+
+// ---------- Scores & weather tab ----------
+async function renderScores() {
+  const root = $("#tab-scores"); root.replaceChildren();
+  status = await api("/api/status").catch(() => status);
+  const leagueChecks = h("div", { class: "inline" }, LEAGUES.map(([id, label]) => h("label", { class: "inline" },
+    h("input", { type: "checkbox", checked: cfg.scoreLeagues.includes(id), onchange: e => change(() => {
+      cfg.scoreLeagues = e.target.checked ? [...new Set([...cfg.scoreLeagues, id])] : cfg.scoreLeagues.filter(x => x !== id); }) }), label)));
+  root.append(h("div", { class: "card" }, h("h3", {}, "Live scores"),
+    h("p", { class: "muted" }, "Scores come from ESPN's free public scoreboard, every 30 seconds while games are on. Press OK on the scores on the TV to open the full Scores page."),
+    field("Scores", check("showScores", "Show live scores on the home screen")),
+    field("Leagues", leagueChecks),
+    field("When", select("scoresWhen", [["live", "Only while games are on"], ["today", "All of today's games"], ["always", "Always"]]), "\"Only while games are on\" hides the scores when nothing is live."),
+    field("Look", select("scoresPosition", [["top", "Scrolling strip under the title"], ["corner", "Small card by the clock"]])),
+    field("Favourite teams only", check("scoresFavOnly", "Only show games with my favourite teams")),
+    status.scoresError ? h("p", { class: "muted", style: { color: "#fca5a5" } }, "Last problem: " + status.scoresError) : null));
+  const fav = h("div", { class: "card" }, h("h3", {}, "Favourite teams"), h("p", { class: "muted" }, "Highlighted in your accent colour."));
+  LEAGUES.forEach(([id, label]) => {
+    fav.append(h("h4", {}, label), h("div", { class: "inline" }, TEAMS[id].map(t => {
+      const key = id + ":" + t, on = cfg.favTeams.includes(key);
+      return h("button", { class: "btn" + (on ? " primary" : ""), onclick: () => change(() => {
+        cfg.favTeams = on ? cfg.favTeams.filter(x => x !== key) : [...cfg.favTeams, key]; }) }, t);
+    })));
+  });
+  root.append(fav);
+  root.append(h("div", { class: "card" }, h("h3", {}, "Weather"),
+    h("p", { class: "muted" }, "From Open-Meteo, free and with no account. Shown next to the clock and updated every 15 minutes."),
+    field("Weather", check("showWeather", "Show the weather next to the clock")),
+    field("Place", h("input", { type: "text", value: cfg.weatherPlace, placeholder: "City or ZIP code, e.g. Boston or 02108", onchange: e => change(() => cfg.weatherPlace = e.target.value.trim()) }),
+      status.weather ? "Now: " + status.weather : (status.weatherError ? "Problem: " + status.weatherError : "Changes show on the TV within a few seconds.")),
+    field("Units", select("weatherUnits", [["F", "°F"], ["C", "°C"]]))));
 }
 
 // ---------- Buttons tab ----------

@@ -112,6 +112,25 @@ fun SettingsScreen(config: Config, tick: Int, openPage: (String) -> Unit) {
     }
     add("Date under the clock", onOff(config.showDate)) { set { it.copy(showDate = !it.showDate) } }
 
+    section("Scores and weather")
+    add("Live scores", onOff(config.showScores)) { set { it.copy(showScores = !it.showScores) } }
+    add("Leagues", config.scoreLeagues.joinToString(" + ") { com.joe.tvhome.Leagues.label(it) }.ifBlank { "None" }) {
+        set { it.copy(scoreLeagues = cycle(listOf(listOf("nfl", "nhl"), listOf("nfl"), listOf("nhl")), it.scoreLeagues)) }
+    }
+    add("Show scores", when (config.scoresWhen) { "today" -> "All of today's games"; "always" -> "Always"; else -> "Only while games are on" }) {
+        set { it.copy(scoresWhen = cycle(listOf("live", "today", "always"), it.scoresWhen)) }
+    }
+    add("Scores look", if (config.scoresPosition == "corner") "Small card by the clock" else "Scrolling strip") {
+        set { it.copy(scoresPosition = if (it.scoresPosition == "corner") "top" else "corner") }
+    }
+    add("Favourite teams", config.favTeams.joinToString(", ") { it.substringAfter(':') }.ifBlank { "Pick them in the editor" }) {}
+    add("Open the scores page") { openPage(Builtin.SCORES) }
+    add("Weather", onOff(config.showWeather)) { set { it.copy(showWeather = !it.showWeather) } }
+    add("Weather place", config.weatherPlace.ifBlank { "Not set" }) {
+        pending = Pending.Text("City or ZIP code", config.weatherPlace) { p -> set { it.copy(weatherPlace = p.trim(), showWeather = true) } }
+    }
+    add("Temperature", "°${config.weatherUnits}") { set { it.copy(weatherUnits = if (it.weatherUnits == "C") "F" else "C") } }
+
     section("Look")
     add("Accent colour", ACCENTS.firstOrNull { it.second.equals(config.accent, true) }?.first ?: config.accent) {
         val next = cycle(ACCENTS.map { it.second }, ACCENTS.firstOrNull { it.second.equals(config.accent, true) }?.second ?: "")
