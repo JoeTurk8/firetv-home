@@ -24,7 +24,19 @@ object AdbSetup {
             val keys = AdbKeyPair.read(priv, pub)
             onStatus("Connecting… If the TV asks \"Allow USB debugging?\", tick \"Always allow\" and choose OK.")
             val pkg = ctx.packageName
-            Dadb.create("127.0.0.1", 5555, keys, connectTimeout = 5000, socketTimeout = 60000).use { adb ->
+            val hosts = listOfNotNull("127.0.0.1", EditorServer.address()?.removePrefix("http://")?.substringBefore(':'))
+            var lastError: Throwable? = null
+            var adbConn: Dadb? = null
+            for (host in hosts) {
+                try {
+                    val d = Dadb.create(host, 5555, keys, connectTimeout = 5000, socketTimeout = 60000)
+                    d.shell("echo ok") // forces the connection and the "Allow USB debugging?" prompt
+                    adbConn = d
+                    break
+                } catch (e: Throwable) { lastError = e }
+            }
+            val conn = adbConn ?: throw (lastError ?: IllegalStateException("no connection"))
+            conn.use { adb ->
                 val results = listOf(
                     adb.shell("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"),
                     adb.shell("appops set $pkg GET_USAGE_STATS allow"),
@@ -35,10 +47,10 @@ object AdbSetup {
             if (!HomeButtonService.tryEnable(ctx)) error("The permission didn't stick. Try again.")
             "Done. The Home button now opens TV App."
         }.recoverCatching { e ->
-            val msg = e.message ?: e.javaClass.simpleName
-            if (msg.contains("refused", true) || msg.contains("connect", true) || e is java.net.ConnectException) {
-                error("Couldn't reach ADB debugging. Turn it on in Settings > My Fire TV > Developer options, then try again.")
-            } else throw e
+            val detail = "${e.javaClass.simpleName}: ${e.message ?: ""}".take(160)
+            if (e is java.net.ConnectException || (e.message ?: "").contains("refused", true)) {
+                error("Couldn't reach ADB debugging. Turn it on in Settings > My Fire TV > Developer options, then try again. ($detail)")
+            } else error("Setup failed: $detail")
         }
     }
 }
