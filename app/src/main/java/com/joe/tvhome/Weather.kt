@@ -87,9 +87,17 @@ object Weather {
             val country = if (Regex("^\\d{5}$").matches(name)) "&countryCode=US" else ""
             val r = get("https://geocoding-api.open-meteo.com/v1/search?count=1&language=en$country&name=" +
                 URLEncoder.encode(name, "UTF-8"))
-            val first = r.optJSONArray("results")?.optJSONObject(0) ?: error("Couldn't find \"$place\"")
-            Triple(first.getDouble("latitude"), first.getDouble("longitude"),
-                listOf(first.optString("name"), first.optString("admin1")).filter { it.isNotBlank() }.joinToString(", "))
+            val first = r.optJSONArray("results")?.optJSONObject(0)
+            if (first != null) {
+                Triple(first.getDouble("latitude"), first.getDouble("longitude"),
+                    listOf(first.optString("name"), first.optString("admin1")).filter { it.isNotBlank() }.joinToString(", "))
+            } else if (country.isNotEmpty()) {
+                // US ZIP codes the geocoder doesn't know: ask Zippopotam.us instead.
+                val z = get("https://api.zippopotam.us/us/$name").optJSONArray("places")?.optJSONObject(0)
+                    ?: error("Couldn't find ZIP code $name")
+                Triple(z.getString("latitude").toDouble(), z.getString("longitude").toDouble(),
+                    "${z.optString("place name")}, ${z.optString("state abbreviation")}")
+            } else error("Couldn't find \"$place\"")
         }
         geoFor = place; geo = found
         return found

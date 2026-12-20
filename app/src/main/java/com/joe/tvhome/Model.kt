@@ -143,7 +143,7 @@ data class Config(
     // ---- Weather ----
     val showWeather: Boolean = true,
     /** City, ZIP code or "lat,lon". */
-    val weatherPlace: String = "",
+    val weatherPlace: String = "08610",
     /** F or C. */
     val weatherUnits: String = "F",
 ) {
