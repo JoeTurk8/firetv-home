@@ -37,9 +37,9 @@ class HomeButtonService : AccessibilityService() {
         foregroundPkg = pkg
 
         if (pkg in AMAZON_MENUS) {
-            // Fire TV settings and the hold-Home menu are drawn on top of Amazon's home screen
-            // (which reports itself at the same moment), so leave Amazon's home alone until
-            // the person presses Home or opens another app.
+            // Fire TV settings and the hold-Home menu are drawn on top of Amazon's home screen,
+            // which reports itself at the same moment. Ignore that one report; leaving the menu
+            // later (Back or Home) reports Amazon's home again and goes to TV App as usual.
             inAmazonMenu = true
             inAmazonMenuSince = System.currentTimeMillis()
             return
@@ -48,7 +48,7 @@ class HomeButtonService : AccessibilityService() {
         if (pkg == KnownApps.AMAZON_LAUNCHER) {
             // Only Amazon's real home screen activity is sent to TV App, not its overlays.
             if (!isAmazonHome(cls)) return
-            if (inAmazonMenu && System.currentTimeMillis() - inAmazonMenuSince < 30 * 60 * 1000) return
+            if (inAmazonMenu && System.currentTimeMillis() - inAmazonMenuSince < MENU_GRACE_MS) return
             inAmazonMenu = false
             if (!Store.config.value.homeRedirect || Store.redirectPaused) return
             val now = System.currentTimeMillis()
@@ -134,6 +134,9 @@ class HomeButtonService : AccessibilityService() {
 
     companion object {
         @Volatile var instance: HomeButtonService? = null
+
+        /** How long after Amazon's settings or menu opens its home screen report is ignored. */
+        const val MENU_GRACE_MS = 1500L
 
         /** Amazon's settings app and hold-Home menu. */
         val AMAZON_MENUS = setOf("com.amazon.tv.settings.v2", "com.amazon.tv.settings", "com.amazon.tv.quicksettings.ui")
